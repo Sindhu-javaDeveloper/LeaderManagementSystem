@@ -1,0 +1,149 @@
+from tkinter import *
+from tkinter import messagebox as mb
+from tkinter import ttk
+import sqlite3
+
+# ---------- FONT SETTINGS ----------
+header_font = ("Calibri", 15, "bold")
+label_font = ("Calibri", 14)
+entry_font = ("Calibri", 14)
+
+# ---------- DATABASE CONNECTION ----------
+connector = sqlite3.connect("leader.db")
+cursor = connector.cursor()
+connector.execute('''
+    CREATE TABLE IF NOT EXISTS LEADER_MANAGEMENT (
+        STUDENT_ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        NAME TEXT,
+        EMAIL TEXT,
+        PHONE_NO TEXT,
+        GENDER TEXT,
+        STREAM TEXT
+    )
+''')
+
+# ---------- VARIABLES ----------
+name_strvar = StringVar()
+email_strvar = StringVar()
+contact_strvar = StringVar()
+gender_strvar = StringVar()
+stream_strvar = StringVar()
+
+# ---------- FUNCTIONS ----------
+def reset_fields():
+    name_strvar.set("")
+    email_strvar.set("")
+    contact_strvar.set("")
+    gender_strvar.set("")
+    stream_strvar.set("")
+
+def display_records():
+    tree.delete(*tree.get_children())
+    cursor = connector.execute("SELECT * FROM LEADER_MANAGEMENT")
+    for record in cursor.fetchall():
+        tree.insert("", END, values=record)
+
+def add_record():
+    name = name_strvar.get()
+    email = email_strvar.get()
+    contact = contact_strvar.get()
+    gender = gender_strvar.get()
+    stream = stream_strvar.get()
+
+    if not name or not email or not contact or not gender or not stream:
+        mb.showerror("Error", "Please enter all the details")
+        return
+
+    try:
+        if len(contact) != 10 or not contact.isdigit():
+            raise ValueError
+        connector.execute(
+            "INSERT INTO LEADER_MANAGEMENT (NAME, EMAIL, PHONE_NO, GENDER, STREAM) VALUES (?, ?, ?, ?, ?)",
+            (name, email, contact, gender, stream)
+        )
+        connector.commit()
+        mb.showinfo("Success", f"Record of {name} added successfully.")
+        reset_fields()
+        display_records()
+    except:
+        mb.showerror("Wrong type", "The contact number should be 10 digits")
+
+def remove_record():
+    selected = tree.focus()
+    if not selected:
+        mb.showerror("Error!", "Please select an item to delete")
+        return
+
+    values = tree.item(selected)["values"]
+    student_id = values[0]
+
+    connector.execute("DELETE FROM LEADER_MANAGEMENT WHERE STUDENT_ID=?", (student_id,))
+    connector.commit()
+    mb.showinfo("Done", "The record is deleted successfully.")
+    display_records()
+
+def reset_form():
+    tree.delete(*tree.get_children())
+    reset_fields()
+
+# ---------- GUI SETUP ----------
+main = Tk()
+main.title("Leader Management System")
+main.geometry("1000x800")
+main.resizable(False, False)
+
+# ---------- FRAMES ----------
+left_frame = Frame(main, bg="lime")
+left_frame.place(x=0, y=30, height=1000, width=400)
+
+right_frame = Frame(main, bg="gray")
+right_frame.place(x=400, y=30, height=1000, width=600)
+
+# ---------- HEADER ----------
+Label(main, text="LEADER MANAGEMENT SYSTEM", font=("Arial", 18, "bold"), bg="forestgreen", fg="white").pack(side=TOP, fill=X)
+
+# ---------- LEFT FRAME WIDGETS ----------
+Label(left_frame, text="Name", font=label_font, bg="lime").place(x=30, y=50)
+Entry(left_frame, width=20, textvariable=name_strvar, font=entry_font).place(x=170, y=50)
+
+Label(left_frame, text="Contact Number", font=label_font, bg="lime").place(x=30, y=100)
+Entry(left_frame, width=20, textvariable=contact_strvar, font=entry_font).place(x=170, y=100)
+
+Label(left_frame, text="Email", font=label_font, bg="lime").place(x=30, y=150)
+Entry(left_frame, width=20, textvariable=email_strvar, font=entry_font).place(x=170, y=150)
+
+Label(left_frame, text="Gender", font=label_font, bg="lime").place(x=30, y=200)
+OptionMenu(left_frame, gender_strvar, 'Male', 'Female', 'Other').place(x=170, y=200, width=100)
+
+Label(left_frame, text="Department", font=label_font, bg="lime").place(x=30, y=250)
+Entry(left_frame, width=20, textvariable=stream_strvar, font=entry_font).place(x=170, y=250)
+
+Button(left_frame, text='Submit and Add Record', font=label_font, command=add_record, width=20).place(x=80, y=320)
+Button(left_frame, text='Delete Record', font=label_font, command=remove_record, width=15).place(x=30, y=400)
+Button(left_frame, text='View Records', font=label_font, command=display_records, width=15).place(x=200, y=400)
+Button(left_frame, text='Clear Fields', font=label_font, command=reset_fields, width=15).place(x=30, y=450)
+Button(left_frame, text='Reset Table', font=label_font, command=reset_form, width=15).place(x=200, y=450)
+
+# ---------- RIGHT FRAME WIDGETS ----------
+Label(right_frame, text="Leader Records", font=("Arial", 16, "bold"), bg="forestgreen", fg="lightcyan").pack(side=TOP, fill=X)
+
+columns = ("Student ID", "Name", "Email", "Phone No", "Gender", "Stream")
+tree = ttk.Treeview(right_frame, columns=columns, show='headings', height=25)
+
+x_scroll = Scrollbar(tree, orient=HORIZONTAL, command=tree.xview)
+y_scroll = Scrollbar(tree, orient=VERTICAL, command=tree.yview)
+tree.configure(xscrollcommand=x_scroll.set, yscrollcommand=y_scroll.set)
+
+x_scroll.pack(side=BOTTOM, fill=X)
+y_scroll.pack(side=RIGHT, fill=Y)
+
+for col in columns:
+    tree.heading(col, text=col, anchor=CENTER)
+    tree.column(col, anchor=CENTER, width=100)
+
+tree.pack(fill=BOTH, expand=1)
+
+# ---------- INITIAL LOAD ----------
+display_records()
+
+main.mainloop()
